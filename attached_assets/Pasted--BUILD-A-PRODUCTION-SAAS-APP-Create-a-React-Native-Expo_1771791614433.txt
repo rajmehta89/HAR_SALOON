@@ -1,0 +1,441 @@
+📱 BUILD A PRODUCTION SAAS APP
+
+Create a React Native (Expo) production-grade mobile app called:
+
+💖 SalonBook Pro
+🏗 TECH STACK
+
+Frontend:
+
+React Native (Expo)
+
+TypeScript
+
+React Navigation (Native Stack + Bottom Tabs)
+
+React Query
+
+Zustand (state management)
+
+React Hook Form + Zod validation
+
+NativeWind (Tailwind for RN)
+
+Expo Notifications
+
+Backend:
+
+Supabase
+
+Postgres DB
+
+Supabase Auth
+
+Realtime subscriptions
+
+Row Level Security (RLS)
+
+Push Notifications:
+
+Firebase Cloud Messaging (FCM) ONLY
+
+Supabase Edge Functions to trigger FCM
+
+🎨 UI CONFIG
+
+Primary Color: #FF6B9D
+
+Secondary: #4ECDC4
+
+Font: Poppins
+
+Dark Mode Enabled
+
+Rounded UI (16px radius)
+
+Soft shadow cards
+
+Modern SaaS design
+
+🔐 AUTH SYSTEM (Supabase Auth)
+
+Roles:
+
+client
+
+owner
+
+After login:
+
+Fetch user profile
+
+Route:
+
+client → Client App
+
+owner → Owner App
+
+Store:
+
+FCM token in users table
+
+Update on token refresh
+
+🗄 SUPABASE DATABASE SCHEMA
+
+profiles:
+
+id (uuid, auth uid)
+
+email
+
+role ('client' | 'owner')
+
+salon_id
+
+fcm_token
+
+notifications_enabled
+
+created_at
+
+salons:
+
+id
+
+name
+
+owner_id
+
+address
+
+phone
+
+logo_url
+
+services:
+
+id
+
+salon_id
+
+name
+
+duration_minutes
+
+price
+
+description
+
+rating
+
+bookings:
+
+id
+
+client_id
+
+salon_id
+
+service_id
+
+stylist_name
+
+date
+
+time
+
+status ('pending','confirmed','completed','cancelled')
+
+rating
+
+created_at
+
+time_slots:
+
+id
+
+salon_id
+
+date
+
+time
+
+is_available
+
+notifications_campaigns:
+
+id
+
+salon_id
+
+title
+
+message
+
+target_type ('all','selected','inactive')
+
+selected_user_ids (uuid[])
+
+scheduled_time
+
+status ('scheduled','sent')
+
+created_by
+
+user_notifications:
+
+id
+
+user_id
+
+title
+
+message
+
+read
+
+created_at
+
+analytics:
+
+salon_id
+
+total_clients
+
+total_bookings
+
+weekly_revenue
+
+campaign_click_rate
+
+👤 CLIENT MODULE
+
+Bottom Tabs:
+Home | Bookings | Profile
+
+C1: CLIENT DASHBOARD
+
+Welcome {UserName} ✨
+
+Upcoming Appointment Card
+
+Quick Services Scroll
+
+Haircut (45m)
+
+Facial (60m)
+
+Nails (30m)
+
+Color (120m)
+
+Loyalty Progress Card
+
+Notification Bell with unread badge
+
+C2: SERVICE SELECTION
+
+Fetch services by salon_id
+
+Filters:
+
+All
+
+Popular
+
+Quick (<60m)
+
+Navigate → Booking Calendar
+
+C3: BOOKING CALENDAR
+
+Next 7 days only
+
+30-min time slots
+
+Green = available
+
+Grey = booked
+
+Stylist dropdown
+
+Confirm Booking
+
+On confirm:
+
+Insert booking
+
+Update time_slot
+
+Trigger Edge Function → Send push
+
+C4: BOOKING CONFIRMED
+
+Success animation
+
+Show details
+
+Add to device calendar
+
+WhatsApp deep link
+
+Back to dashboard
+
+C5: MY BOOKINGS
+
+Upcoming + Past
+
+Cancel (24h rule)
+
+Rate stylist
+
+💼 OWNER MODULE
+
+Bottom Tabs:
+Dashboard | Services | Calendar | Clients | Campaigns
+
+O1: OWNER DASHBOARD
+
+Metrics:
+
+Today Bookings
+
+Tomorrow Bookings
+
+Weekly Revenue
+
+Buttons:
+
+Add Service
+
+View Calendar
+
+Client List
+
+Send Campaign
+
+O2: MANAGE SERVICES
+
+CRUD operations
+Search filter
+Realtime updates
+
+O3: ADD/EDIT SERVICE
+
+Validated form
+Insert/update service
+
+O4: FULL CALENDAR
+
+Monthly view
+Block vacation slots
+Realtime booking updates
+
+O5: CLIENT LIST
+
+Client info
+
+Total visits
+
+Last service
+
+Export CSV
+
+O6: SEND CAMPAIGN
+
+Form:
+
+Title
+
+Message
+
+Target:
+
+All
+
+Selected users
+
+Inactive (no booking 30 days)
+
+Send Now or Schedule
+
+On submit:
+
+Insert into notifications_campaigns
+
+Trigger Supabase Edge Function
+
+🔔 PUSH NOTIFICATION SYSTEM
+
+Use Firebase FCM.
+
+Flow:
+
+App gets FCM token via Expo
+
+Save token in profiles table
+
+Supabase Edge Function calls Firebase Admin SDK
+
+Send notification
+
+Also insert into user_notifications
+
+Automated triggers:
+
+New booking → notify owner
+
+Booking confirmed → notify client
+
+2h reminder → scheduled job
+
+Campaign created → broadcast
+
+🔐 SECURITY
+
+Enable Supabase RLS:
+
+Clients:
+
+Can read only their bookings
+
+Owners:
+
+Can access only their salon data
+
+Only owner:
+
+Can create campaigns
+
+⚡ ARCHITECTURE REQUIREMENTS
+
+Feature-based folder structure
+
+services/
+
+hooks/
+
+screens/
+
+components/
+
+supabaseClient.ts
+
+notifications.ts
+
+edge-functions/
+
+Use:
+
+Reusable cards
+
+Proper loading states
+
+Error handling
+
+Pagination
+
+Optimized queries
+
+App must scale to 10,000+ salons.
