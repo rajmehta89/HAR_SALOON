@@ -1,12 +1,46 @@
-// template
-const tintColorLight = "#2f95dc";
+const Colors = {
+  primary: '#FF6B9D',
+  primaryLight: '#FF8DB5',
+  primaryDark: '#E5527F',
+  secondary: '#4ECDC4',
+  secondaryLight: '#7EDDD6',
+  secondaryDark: '#3AB5AD',
 
-export default {
   light: {
-    text: "#000",
-    background: "#fff",
-    tint: tintColorLight,
-    tabIconDefault: "#ccc",
-    tabIconSelected: tintColorLight,
+    text: '#1A1A2E',
+    textSecondary: '#6B7280',
+    textTertiary: '#9CA3AF',
+    background: '#FAFAFA',
+    backgroundSecondary: '#FFFFFF',
+    card: '#FFFFFF',
+    border: '#F0F0F0',
+    borderSecondary: '#E5E7EB',
+    tint: '#FF6B9D',
+    tabIconDefault: '#9CA3AF',
+    tabIconSelected: '#FF6B9D',
+    success: '#10B981',
+    warning: '#F59E0B',
+    error: '#EF4444',
+    overlay: 'rgba(0,0,0,0.5)',
+  },
+
+  dark: {
+    text: '#F9FAFB',
+    textSecondary: '#9CA3AF',
+    textTertiary: '#6B7280',
+    background: '#0F0F1A',
+    backgroundSecondary: '#1A1A2E',
+    card: '#1A1A2E',
+    border: '#2D2D44',
+    borderSecondary: '#374151',
+    tint: '#FF6B9D',
+    tabIconDefault: '#6B7280',
+    tabIconSelected: '#FF6B9D',
+    success: '#34D399',
+    warning: '#FBBF24',
+    error: '#F87171',
+    overlay: 'rgba(0,0,0,0.7)',
   },
 };
+
+export default Colors;
