@@ -3,7 +3,7 @@ import Colors from '@/constants/colors';
 
 export function useTheme() {
   const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const isDark = (colorScheme ?? 'light') === 'dark';
   return {
     colors: isDark ? Colors.dark : Colors.light,
     isDark,

@@ -5,6 +5,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/lib/auth-context';
 import { useTheme } from '@/lib/theme';
 import Colors from '@/constants/colors';
 import { getUniqueClients } from '@/lib/storage';
@@ -14,14 +15,16 @@ type ClientInfo = {
 };
 
 export default function ClientList() {
-  const { colors, isDark } = useTheme();
+  const { user } = useAuth();
+  const { colors, isDark, primary } = useTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
+  const salonId = user?.salonId ?? 'salon-1';
   const { data: clients = [], isLoading } = useQuery({
-    queryKey: ['clients'],
-    queryFn: () => getUniqueClients('salon-1'),
+    queryKey: ['clients', salonId],
+    queryFn: () => getUniqueClients(salonId),
   });
 
   const onRefresh = useCallback(() => {
@@ -41,7 +44,7 @@ export default function ClientList() {
           : `hsl(${(index * 60) % 360}, 70%, 95%)`,
       }]}>
         <Text style={[styles.avatarText, {
-          color: isDark ? Colors.primary : `hsl(${(index * 60) % 360}, 60%, 45%)`,
+          color: isDark ? primary : `hsl(${(index * 60) % 360}, 60%, 45%)`,
         }]}>
           {item.name.charAt(0).toUpperCase()}
         </Text>
@@ -67,13 +70,13 @@ export default function ClientList() {
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}>
         <Text style={[styles.title, { color: colors.text }]}>Clients</Text>
         <View style={[styles.countPill, { backgroundColor: isDark ? 'rgba(255,107,157,0.15)' : '#FFF0F5' }]}>
-          <Text style={[styles.countText, { color: Colors.primary }]}>{clients.length}</Text>
+          <Text style={[styles.countText, { color: primary }]}>{clients.length}</Text>
         </View>
       </View>
 
       {isLoading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <ActivityIndicator size="large" color={primary} />
         </View>
       ) : clients.length === 0 ? (
         <View style={styles.centered}>
@@ -91,7 +94,7 @@ export default function ClientList() {
           contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
           showsVerticalScrollIndicator={false}
           scrollEnabled={!!clients.length}
-          refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={Colors.primary} />}
+          refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={primary} />}
         />
       )}
     </View>

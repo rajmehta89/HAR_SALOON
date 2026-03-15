@@ -15,14 +15,14 @@ import { getBookings } from '@/lib/storage';
 
 export default function OwnerDashboard() {
   const { user } = useAuth();
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, primary, primaryDark } = useTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
   const { data: bookings = [], isLoading } = useQuery({
     queryKey: ['bookings', 'salon'],
-    queryFn: () => getBookings({ salonId: 'salon-1' }),
+    queryFn: () => getBookings({ salonId: user?.salonId ?? 'salon-1' }),
   });
 
   const today = new Date().toISOString().split('T')[0];
@@ -38,22 +38,52 @@ export default function OwnerDashboard() {
     .reduce((sum, b) => sum + b.price, 0);
 
   const totalClients = new Set(bookings.map(b => b.clientId)).size;
+  
+  // Calculate more analytics
+  const thisMonthStart = new Date();
+  thisMonthStart.setDate(1);
+  const monthlyRevenue = bookings
+    .filter(b => new Date(b.date) >= thisMonthStart && b.status !== 'cancelled')
+    .reduce((sum, b) => sum + b.price, 0);
+  
+  const avgBookingValue = bookings.length > 0 
+    ? Math.round(bookings.reduce((sum, b) => sum + b.price, 0) / bookings.length)
+    : 0;
+  
+  // Service popularity
+  const serviceStats = bookings.reduce((acc, b) => {
+    acc[b.serviceName] = (acc[b.serviceName] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+  
+  const topServices = Object.entries(serviceStats)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3);
+  
+  // Stylist performance
+  const stylistStats = bookings.reduce((acc, b) => {
+    if (!acc[b.stylistName]) {
+      acc[b.stylistName] = { bookings: 0, revenue: 0 };
+    }
+    acc[b.stylistName].bookings++;
+    acc[b.stylistName].revenue += b.price;
+    return acc;
+  }, {} as Record<string, { bookings: number; revenue: number }>);
 
   const onRefresh = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['bookings'] });
   }, [queryClient]);
 
   const quickActions = [
-    { icon: 'add-circle-outline' as const, label: 'Add Service', color: Colors.primary, onPress: () => router.push('/service/edit') },
-    { icon: 'calendar-outline' as const, label: 'View Calendar', color: Colors.secondary, onPress: () => router.push('/(owner)/calendar') },
-    { icon: 'people-outline' as const, label: 'Client List', color: '#8B5CF6', onPress: () => router.push('/(owner)/clients') },
-    { icon: 'megaphone-outline' as const, label: 'Campaign', color: '#F59E0B', onPress: () => router.push('/(owner)/campaigns') },
+    { icon: 'add-circle-outline' as const, label: 'Add Service', color: primary, onPress: () => router.push('/service/edit') },
+    { icon: 'calendar-outline' as const, label: 'Bookings', color: Colors.secondary, onPress: () => router.push('/(owner)/bookings') },
+    { icon: 'people-outline' as const, label: 'Clients', color: '#8B5CF6', onPress: () => router.push('/(owner)/clients') },
   ];
 
   if (isLoading) {
     return (
       <View style={[styles.centered, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={Colors.primary} />
+        <ActivityIndicator size="large" color={primary} />
       </View>
     );
   }
@@ -63,16 +93,16 @@ export default function OwnerDashboard() {
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={{ paddingBottom: 120 }}
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={Colors.primary} />}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={primary} />}
     >
       <LinearGradient
-        colors={isDark ? ['#1A2744', '#0F0F1A'] : ['#1A2744', '#2D4A7A']}
+        colors={[primary, primaryDark]}
         style={[styles.hero, { paddingTop: insets.top + webTopInset + 20 }]}
       >
         <View style={styles.heroHeader}>
           <View>
             <Text style={styles.heroGreeting}>Salon Dashboard</Text>
-            <Text style={styles.heroSalonName}>Glow & Style Studio</Text>
+            <Text style={styles.heroSalonName}>Your Salon</Text>
           </View>
           <View style={styles.heroAvatar}>
             <Text style={styles.heroAvatarText}>{user?.name?.charAt(0) || 'O'}</Text>
@@ -118,11 +148,80 @@ export default function OwnerDashboard() {
 
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <View style={styles.cardHeader}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>Analytics</Text>
+          </View>
+          <View style={styles.analyticsGrid}>
+            <View style={[styles.analyticsItem, { backgroundColor: colors.borderSecondary }]}>
+              <Ionicons name="trending-up" size={20} color={colors.success} />
+              <Text style={[styles.analyticsValue, { color: colors.text }]}>${monthlyRevenue}</Text>
+              <Text style={[styles.analyticsLabel, { color: colors.textSecondary }]}>Monthly Revenue</Text>
+            </View>
+            <View style={[styles.analyticsItem, { backgroundColor: colors.borderSecondary }]}>
+              <Ionicons name="cash-outline" size={20} color={primary} />
+              <Text style={[styles.analyticsValue, { color: colors.text }]}>${avgBookingValue}</Text>
+              <Text style={[styles.analyticsLabel, { color: colors.textSecondary }]}>Avg Booking</Text>
+            </View>
+          </View>
+        </View>
+
+        {topServices.length > 0 && (
+          <View style={[styles.card, { backgroundColor: colors.card }]}>
+            <View style={styles.cardHeader}>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>Top Services</Text>
+            </View>
+            {topServices.map(([service, count], idx) => (
+              <View key={idx} style={[styles.serviceRow, { borderBottomColor: colors.border }]}>
+                <View style={[styles.serviceRank, {
+                  backgroundColor: idx === 0 ? '#F59E0B' : idx === 1 ? '#9CA3AF' : '#CD7F32',
+                }]}>
+                  <Text style={styles.serviceRankText}>{idx + 1}</Text>
+                </View>
+                <Text style={[styles.serviceRowName, { color: colors.text }]}>{service}</Text>
+                <Text style={[styles.serviceRowCount, { color: colors.textSecondary }]}>
+                  {count} bookings
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {Object.keys(stylistStats).length > 0 && (
+          <View style={[styles.card, { backgroundColor: colors.card }]}>
+            <View style={styles.cardHeader}>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>Stylist Performance</Text>
+            </View>
+            {Object.entries(stylistStats)
+              .sort((a, b) => b[1].revenue - a[1].revenue)
+              .map(([name, stats], idx) => (
+                <View key={idx} style={[styles.stylistRow, { borderBottomColor: colors.border }]}>
+                  <View style={[styles.stylistAvatar, {
+                    backgroundColor: isDark ? 'rgba(78,205,196,0.2)' : '#F0FDFB',
+                  }]}>
+                    <Text style={[styles.stylistInitial, { color: Colors.secondary }]}>
+                      {name.charAt(0)}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.stylistName, { color: colors.text }]}>{name}</Text>
+                    <Text style={[styles.stylistStats, { color: colors.textSecondary }]}>
+                      {stats.bookings} bookings
+                    </Text>
+                  </View>
+                  <Text style={[styles.stylistRevenue, { color: primary }]}>
+                    ${stats.revenue}
+                  </Text>
+                </View>
+              ))}
+          </View>
+        )}
+
+        <View style={[styles.card, { backgroundColor: colors.card }]}>
+          <View style={styles.cardHeader}>
             <Text style={[styles.cardTitle, { color: colors.text }]}>Overview</Text>
           </View>
           <View style={styles.overviewGrid}>
             <View style={[styles.overviewItem, { backgroundColor: isDark ? 'rgba(255,107,157,0.1)' : '#FFF0F5' }]}>
-              <Ionicons name="people" size={24} color={Colors.primary} />
+              <Ionicons name="people" size={24} color={primary} />
               <Text style={[styles.overviewValue, { color: colors.text }]}>{totalClients}</Text>
               <Text style={[styles.overviewLabel, { color: colors.textSecondary }]}>Total Clients</Text>
             </View>
@@ -141,13 +240,13 @@ export default function OwnerDashboard() {
             <View style={styles.cardHeader}>
               <Text style={[styles.cardTitle, { color: colors.text }]}>Today's Schedule</Text>
               <View style={[styles.countBadge, { backgroundColor: isDark ? 'rgba(255,107,157,0.15)' : '#FFF0F5' }]}>
-                <Text style={[styles.countBadgeText, { color: Colors.primary }]}>{todayBookings.length}</Text>
+                <Text style={[styles.countBadgeText, { color: primary }]}>{todayBookings.length}</Text>
               </View>
             </View>
             {todayBookings.slice(0, 4).map(b => (
               <View key={b.id} style={[styles.scheduleItem, { borderBottomColor: colors.border }]}>
                 <View style={styles.scheduleTime}>
-                  <Text style={[styles.scheduleTimeText, { color: Colors.primary }]}>
+                  <Text style={[styles.scheduleTimeText, { color: primary }]}>
                     {(() => {
                       const [h, m] = b.time.split(':');
                       const hour = parseInt(h);
@@ -237,4 +336,31 @@ const styles = StyleSheet.create({
   scheduleService: { fontFamily: 'Poppins_500Medium', fontSize: 14 },
   scheduleClient: { fontFamily: 'Poppins_400Regular', fontSize: 12, marginTop: 2 },
   schedulePrice: { fontFamily: 'Poppins_600SemiBold', fontSize: 14 },
+  analyticsGrid: { flexDirection: 'row', gap: 12 },
+  analyticsItem: {
+    flex: 1, borderRadius: 14, padding: 14, alignItems: 'center', gap: 6,
+  },
+  analyticsValue: { fontFamily: 'Poppins_700Bold', fontSize: 18 },
+  analyticsLabel: { fontFamily: 'Poppins_400Regular', fontSize: 11, textAlign: 'center' },
+  serviceRow: {
+    flexDirection: 'row', alignItems: 'center', paddingVertical: 12,
+    borderBottomWidth: 1, gap: 12,
+  },
+  serviceRank: {
+    width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center',
+  },
+  serviceRankText: { fontFamily: 'Poppins_700Bold', fontSize: 12, color: '#FFF' },
+  serviceRowName: { fontFamily: 'Poppins_500Medium', fontSize: 14, flex: 1 },
+  serviceRowCount: { fontFamily: 'Poppins_400Regular', fontSize: 12 },
+  stylistRow: {
+    flexDirection: 'row', alignItems: 'center', paddingVertical: 12,
+    borderBottomWidth: 1, gap: 12,
+  },
+  stylistAvatar: {
+    width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center',
+  },
+  stylistInitial: { fontFamily: 'Poppins_700Bold', fontSize: 16 },
+  stylistName: { fontFamily: 'Poppins_500Medium', fontSize: 14 },
+  stylistStats: { fontFamily: 'Poppins_400Regular', fontSize: 11, marginTop: 2 },
+  stylistRevenue: { fontFamily: 'Poppins_700Bold', fontSize: 15 },
 });

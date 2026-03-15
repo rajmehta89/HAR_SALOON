@@ -2,10 +2,10 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Tabs } from "expo-router";
 import { NativeTabs, Icon, Label } from "expo-router/unstable-native-tabs";
 import { BlurView } from "expo-blur";
-import { Platform, StyleSheet, useColorScheme, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import Colors from "@/constants/colors";
+import { useTheme } from "@/lib/theme";
 
 function NativeTabLayout() {
   return (
@@ -18,25 +18,24 @@ function NativeTabLayout() {
         <Icon sf={{ default: "scissors", selected: "scissors" }} />
         <Label>Services</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="calendar">
-        <Icon sf={{ default: "calendar", selected: "calendar" }} />
-        <Label>Calendar</Label>
+      <NativeTabs.Trigger name="bookings">
+        <Icon sf={{ default: "calendar.badge.clock", selected: "calendar.badge.clock" }} />
+        <Label>Bookings</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="clients">
         <Icon sf={{ default: "person.2", selected: "person.2.fill" }} />
         <Label>Clients</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="campaigns">
-        <Icon sf={{ default: "megaphone", selected: "megaphone.fill" }} />
-        <Label>Campaigns</Label>
+      <NativeTabs.Trigger name="profile">
+        <Icon sf={{ default: "person", selected: "person.fill" }} />
+        <Label>Profile</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
 }
 
 function ClassicTabLayout() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
+  const { colors, isDark, primary } = useTheme();
   const isWeb = Platform.OS === "web";
   const isIOS = Platform.OS === "ios";
 
@@ -44,14 +43,14 @@ function ClassicTabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: isDark ? "#6B7280" : "#9CA3AF",
+        tabBarActiveTintColor: primary,
+        tabBarInactiveTintColor: colors.textTertiary,
         tabBarLabelStyle: { fontFamily: "Poppins_500Medium", fontSize: 10 },
         tabBarStyle: {
           position: "absolute",
-          backgroundColor: isIOS ? "transparent" : isDark ? "#0F0F1A" : "#FFF",
+          backgroundColor: isIOS ? "transparent" : colors.background,
           borderTopWidth: isWeb ? 1 : 0,
-          borderTopColor: isDark ? "#2D2D44" : "#F0F0F0",
+          borderTopColor: colors.border,
           elevation: 0,
           ...(isWeb ? { height: 84 } : {}),
         },
@@ -63,7 +62,7 @@ function ClassicTabLayout() {
               style={StyleSheet.absoluteFill}
             />
           ) : isWeb ? (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? "#0F0F1A" : "#FFF" }]} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />
           ) : null,
       }}
     >
@@ -86,9 +85,9 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="calendar"
+        name="bookings"
         options={{
-          title: "Calendar",
+          title: "Bookings",
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? "calendar" : "calendar-outline"} size={22} color={color} />
           ),
@@ -104,11 +103,11 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="campaigns"
+        name="profile"
         options={{
-          title: "Campaigns",
+          title: "Profile",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "megaphone" : "megaphone-outline"} size={22} color={color} />
+            <Ionicons name={focused ? "person" : "person-outline"} size={22} color={color} />
           ),
         }}
       />

@@ -7,21 +7,24 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import { useAuth } from '@/lib/auth-context';
 import { useTheme } from '@/lib/theme';
 import Colors from '@/constants/colors';
 import { getServices, deleteService, type Service } from '@/lib/storage';
 import * as Haptics from 'expo-haptics';
 
 export default function ManageServices() {
-  const { colors, isDark } = useTheme();
+  const { user } = useAuth();
+  const { colors, isDark, primary } = useTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
+  const salonId = user?.salonId ?? 'salon-1';
   const { data: services = [], isLoading } = useQuery({
-    queryKey: ['services'],
-    queryFn: () => getServices('salon-1'),
+    queryKey: ['services', salonId],
+    queryFn: () => getServices(salonId),
   });
 
   const deleteMutation = useMutation({
@@ -58,7 +61,7 @@ export default function ManageServices() {
       onPress={() => router.push({ pathname: '/service/edit', params: { id: item.id } })}
     >
       <View style={[styles.serviceIcon, { backgroundColor: isDark ? 'rgba(255,107,157,0.15)' : '#FFF0F5' }]}>
-        <Ionicons name={(item.icon || 'sparkles-outline') as any} size={22} color={Colors.primary} />
+        <Ionicons name={(item.icon || 'sparkles-outline') as any} size={22} color={primary} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.serviceName, { color: colors.text }]}>{item.name}</Text>
@@ -77,7 +80,7 @@ export default function ManageServices() {
           </Text>
         </View>
       </View>
-      <Text style={[styles.servicePrice, { color: Colors.primary }]}>${item.price}</Text>
+      <Text style={[styles.servicePrice, { color: primary }]}>${item.price}</Text>
       <Pressable onPress={() => handleDelete(item)} hitSlop={12}>
         <Ionicons name="trash-outline" size={18} color={colors.error} />
       </Pressable>
@@ -89,15 +92,15 @@ export default function ManageServices() {
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}>
         <Text style={[styles.title, { color: colors.text }]}>Services</Text>
         <Pressable
-          style={[styles.addBtn]}
+          style={[styles.addBtn, { backgroundColor: primary }]}
           onPress={() => router.push('/service/edit')}
         >
           <Ionicons name="add" size={24} color="#FFF" />
         </Pressable>
       </View>
 
-      <View style={[styles.searchBar, {
-        backgroundColor: isDark ? colors.card : '#F3F4F6',
+        <View style={[styles.searchBar, {
+        backgroundColor: colors.card,
         borderColor: colors.border,
       }]}>
         <Ionicons name="search" size={18} color={colors.textTertiary} />
@@ -112,7 +115,7 @@ export default function ManageServices() {
 
       {isLoading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <ActivityIndicator size="large" color={primary} />
         </View>
       ) : filtered.length === 0 ? (
         <View style={styles.centered}>
@@ -129,7 +132,7 @@ export default function ManageServices() {
           contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
           showsVerticalScrollIndicator={false}
           scrollEnabled={!!filtered.length}
-          refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={Colors.primary} />}
+          refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={primary} />}
         />
       )}
     </View>
@@ -144,7 +147,7 @@ const styles = StyleSheet.create({
   },
   title: { fontFamily: 'Poppins_700Bold', fontSize: 24 },
   addBtn: {
-    width: 40, height: 40, borderRadius: 14, backgroundColor: Colors.primary,
+    width: 40, height: 40, borderRadius: 14,
     justifyContent: 'center', alignItems: 'center',
   },
   searchBar: {

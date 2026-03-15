@@ -1,24 +1,22 @@
 {
   "expo": {
-    "name": "SalonBook Pro",
-    "slug": "salonbook-pro",
+    "name": "Lumi",
+    "slug": "lumi",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "salonbook",
+    "scheme": "lumi",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/images/splash-icon.png",
-      "resizeMode": "contain",
       "backgroundColor": "#FF6B9D"
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.salonbookpro"
+      "bundleIdentifier": "com.lumi.app"
     },
     "android": {
-      "package": "com.salonbookpro",
+      "package": "com.lumi.app",
       "adaptiveIcon": {
         "backgroundColor": "#FF6B9D",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -34,6 +32,12 @@
         "expo-router",
         {
           "origin": "https://replit.com/"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FF6B9D"
         }
       ],
       "expo-font",

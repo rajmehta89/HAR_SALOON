@@ -14,7 +14,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -22,6 +22,7 @@ export default function ProfileScreen() {
         onPress: async () => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
           await logout();
+          // Use href to force a complete navigation reset
           router.replace('/');
         },
       },

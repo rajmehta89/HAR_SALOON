@@ -2,9 +2,12 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
+import { View, StyleSheet, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import Colors from "@/constants/colors";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { AppSplash } from "@/components/AppSplash";
 import { queryClient } from "@/lib/query-client";
 import { AuthProvider } from "@/lib/auth-context";
 import {
@@ -16,6 +19,12 @@ import {
   Poppins_700Bold,
 } from "@expo-google-fonts/poppins";
 
+const styles = StyleSheet.create({
+  splashRoot: {
+    backgroundColor: "#FF6B9D", // pink – same as splash, no white flash
+  },
+});
+
 SplashScreen.preventAutoHideAsync();
 
 function RootLayoutNav() {
@@ -24,6 +33,7 @@ function RootLayoutNav() {
       <Stack.Screen name="index" />
       <Stack.Screen name="(client)" />
       <Stack.Screen name="(owner)" />
+      <Stack.Screen name="(stylist)" />
       <Stack.Screen
         name="booking/[serviceId]"
         options={{ headerShown: false, presentation: "modal" }}
@@ -55,7 +65,14 @@ export default function RootLayout() {
     }
   }, [fontsLoaded]);
 
-  if (!fontsLoaded) return null;
+  if (!fontsLoaded) {
+    return (
+      <View style={[StyleSheet.absoluteFill, styles.splashRoot]}>
+        <StatusBar barStyle="light-content" backgroundColor="#FF6B9D" />
+        <AppSplash />
+      </View>
+    );
+  }
 
   return (
     <ErrorBoundary>
