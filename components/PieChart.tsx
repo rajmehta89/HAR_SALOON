@@ -3,9 +3,7 @@ import { View, StyleSheet, Dimensions } from "react-native";
 import Svg, { G, Path } from "react-native-svg";
 
 const { width } = Dimensions.get("window");
-const SIZE = Math.min(width * 0.45, 160);
-const RADIUS = SIZE / 2;
-const CENTER = SIZE / 2;
+const DEFAULT_SIZE = Math.min(width * 0.45, 160);
 
 export interface PieSlice {
   label: string;
@@ -18,19 +16,6 @@ interface PieChartProps {
   size?: number;
 }
 
-function getPath(percent: number, startAngle: number): string {
-  const angle = (percent / 100) * 360 + startAngle;
-  const start = polarToCartesian(CENTER, RADIUS, startAngle);
-  const end = polarToCartesian(CENTER, RADIUS, angle);
-  const largeArc = percent > 50 ? 1 : 0;
-  return [
-    "M", CENTER, CENTER,
-    "L", start.x, start.y,
-    "A", RADIUS, RADIUS, 0, largeArc, 1, end.x, end.y,
-    "Z",
-  ].join(" ");
-}
-
 function polarToCartesian(cx: number, r: number, angleDeg: number) {
   const a = (angleDeg - 90) * (Math.PI / 180);
   return {
@@ -39,7 +24,7 @@ function polarToCartesian(cx: number, r: number, angleDeg: number) {
   };
 }
 
-export function PieChart({ data, size = SIZE }: PieChartProps) {
+export function PieChart({ data, size = DEFAULT_SIZE }: PieChartProps) {
   const total = data.reduce((s, d) => s + d.value, 0);
   if (total === 0) {
     return <View style={[styles.wrapper, { width: size, height: size }]} />;

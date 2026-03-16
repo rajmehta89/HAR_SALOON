@@ -93,7 +93,7 @@ export default function OwnerBookings() {
           </Text>
         </View>
       </View>
-      <Text style={[styles.price, { color: colors.text }]}>${b.price}</Text>
+      <Text style={[styles.price, { color: colors.text }]}>₹{b.price}</Text>
     </View>
   );
 

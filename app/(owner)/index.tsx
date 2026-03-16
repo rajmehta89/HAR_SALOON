@@ -121,7 +121,7 @@ export default function OwnerDashboard() {
           </View>
           <View style={[styles.metricDivider]} />
           <View style={styles.metricCard}>
-            <Text style={styles.metricValue}>${weeklyRevenue}</Text>
+            <Text style={styles.metricValue}>₹{weeklyRevenue}</Text>
             <Text style={styles.metricLabel}>This Week</Text>
           </View>
         </View>
@@ -153,12 +153,12 @@ export default function OwnerDashboard() {
           <View style={styles.analyticsGrid}>
             <View style={[styles.analyticsItem, { backgroundColor: colors.borderSecondary }]}>
               <Ionicons name="trending-up" size={20} color={colors.success} />
-              <Text style={[styles.analyticsValue, { color: colors.text }]}>${monthlyRevenue}</Text>
+              <Text style={[styles.analyticsValue, { color: colors.text }]}>₹{monthlyRevenue}</Text>
               <Text style={[styles.analyticsLabel, { color: colors.textSecondary }]}>Monthly Revenue</Text>
             </View>
             <View style={[styles.analyticsItem, { backgroundColor: colors.borderSecondary }]}>
               <Ionicons name="cash-outline" size={20} color={primary} />
-              <Text style={[styles.analyticsValue, { color: colors.text }]}>${avgBookingValue}</Text>
+              <Text style={[styles.analyticsValue, { color: colors.text }]}>₹{avgBookingValue}</Text>
               <Text style={[styles.analyticsLabel, { color: colors.textSecondary }]}>Avg Booking</Text>
             </View>
           </View>
@@ -208,7 +208,7 @@ export default function OwnerDashboard() {
                     </Text>
                   </View>
                   <Text style={[styles.stylistRevenue, { color: primary }]}>
-                    ${stats.revenue}
+                    ₹{stats.revenue}
                   </Text>
                 </View>
               ))}
@@ -263,7 +263,7 @@ export default function OwnerDashboard() {
                     {b.clientName} - {b.stylistName}
                   </Text>
                 </View>
-                <Text style={[styles.schedulePrice, { color: colors.text }]}>${b.price}</Text>
+                <Text style={[styles.schedulePrice, { color: colors.text }]}>₹{b.price}</Text>
               </View>
             ))}
           </View>
