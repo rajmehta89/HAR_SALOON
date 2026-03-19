@@ -10,15 +10,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/lib/theme';
 import Colors from '@/constants/colors';
 import { useAuth } from '@/lib/auth-context';
 import { getServices, addService, updateService } from '@/lib/storage';
 import type { ServiceAddOn } from '@/lib/storage';
 import * as Haptics from 'expo-haptics';
-
-const DRAFT_KEY = '@lumi:serviceDraft';
 
 const CATEGORIES = ['Hair', 'Skin', 'Nails', 'Beauty', 'Wellness'];
 const ICONS = [
@@ -72,36 +69,15 @@ export default function EditServiceScreen() {
     }
   }, [isEditing, services, params.id]);
 
+  // Clear any stale state when adding a new service
   useEffect(() => {
     if (!isEditing) {
-      AsyncStorage.getItem(DRAFT_KEY).then((raw) => {
-        if (raw) {
-          try {
-            const d = JSON.parse(raw) as { name?: string; description?: string; price?: string; duration?: string; category?: string; icon?: string; addOns?: ServiceAddOn[] };
-            if (d.name != null) setName(d.name);
-            if (d.description != null) setDescription(d.description);
-            if (d.price != null) setPrice(d.price);
-            if (d.duration != null) setDuration(d.duration);
-            if (d.category != null) setCategory(d.category);
-            if (d.icon != null) setIcon(d.icon);
-            if (d.addOns?.length) setAddOns(d.addOns);
-          } catch {}
-        }
-      });
+      setName(''); setDescription(''); setPrice(''); setDuration('');
+      setCategory('Hair'); setIcon('sparkles-outline');
+      setAddOns([]); setImageUris([]);
     }
   }, [isEditing]);
 
-  const saveDraft = useCallback(() => {
-    if (isEditing) return;
-    AsyncStorage.setItem(DRAFT_KEY, JSON.stringify({
-      name, description, price, duration, category, icon, addOns,
-    }));
-  }, [isEditing, name, description, price, duration, category, icon, addOns]);
-
-  useEffect(() => {
-    const t = setTimeout(saveDraft, 800);
-    return () => clearTimeout(t);
-  }, [saveDraft]);
 
   const addAddOn = () => setAddOns((prev) => [...prev, { name: '', price: 0 }]);
   const updateAddOn = (i: number, field: 'name' | 'price', value: string | number) => {
@@ -125,7 +101,10 @@ export default function EditServiceScreen() {
       quality: 0.8,
     });
     if (!result.canceled && result.assets?.length) {
-      setImageUris((prev) => [...prev, ...result.assets.map((a) => a.uri)]);
+      setImageUris((prev) => {
+        const next = [...prev, ...result.assets!.map((a) => a.uri)];
+        return next.slice(0, 6);
+      });
     }
   };
   const removeImage = (index: number) => setImageUris((prev) => prev.filter((_, i) => i !== index));
@@ -148,7 +127,6 @@ export default function EditServiceScreen() {
         await updateService(params.id, data);
       } else {
         await addService(data);
-        await AsyncStorage.removeItem(DRAFT_KEY);
       }
     },
     onSuccess: () => {
@@ -156,11 +134,32 @@ export default function EditServiceScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.back();
     },
+    onError: (err: Error) => {
+      Alert.alert(
+        isEditing ? 'Update failed' : 'Could not add service',
+        err?.message || 'Something went wrong. Please try again.',
+        [{ text: 'OK' }]
+      );
+    },
   });
 
+  const priceNum = parseFloat(price);
+  const durationNum = parseInt(duration, 10);
+  const isValidPrice = !Number.isNaN(priceNum) && priceNum > 0;
+  const isValidDuration = !Number.isNaN(durationNum) && durationNum >= 5 && durationNum <= 480;
+  const canSave = name.trim().length > 0 && isValidPrice && isValidDuration;
+
   const handleSave = () => {
-    if (!name.trim() || !price || !duration) {
-      Alert.alert('Missing Info', 'Please fill in the name, price, and duration.');
+    if (!name.trim()) {
+      Alert.alert('Required', 'Please enter a service name.');
+      return;
+    }
+    if (!isValidPrice) {
+      Alert.alert('Invalid price', 'Please enter a valid price (e.g. 500).');
+      return;
+    }
+    if (!isValidDuration) {
+      Alert.alert('Invalid duration', 'Duration must be between 5 and 480 minutes.');
       return;
     }
     saveMutation.mutate();
@@ -172,13 +171,18 @@ export default function EditServiceScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, borderBottomColor: colors.border }]}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={12}>
+        <View style={[styles.header, { paddingTop: insets.top + webTopInset + 12, borderBottomColor: colors.border, backgroundColor: colors.card }]}>
+          <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={12} accessibilityLabel="Go back">
             <Ionicons name="arrow-back" size={24} color={colors.text} />
           </Pressable>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>
-            {isEditing ? 'Edit Service' : 'Add Service'}
-          </Text>
+          <View style={styles.headerCenter}>
+            <Text style={[styles.headerTitle, { color: colors.text }]}>
+              {isEditing ? 'Edit Service' : 'Add Service'}
+            </Text>
+            <Text style={[styles.headerSubtitle, { color: colors.textTertiary }]}>
+              {isEditing ? 'Update details below' : 'Fill in the service details'}
+            </Text>
+          </View>
           <View style={{ width: 40 }} />
         </View>
 
@@ -188,23 +192,27 @@ export default function EditServiceScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={[styles.sectionCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Details</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Basic details</Text>
+            <Text style={[styles.sectionHint, { color: colors.textTertiary }]}>Name, price and duration are required.</Text>
           <View style={styles.inputGroup}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Service Name</Text>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>Service name <Text style={styles.required}>*</Text></Text>
             <TextInput
               style={[styles.input, {
                 backgroundColor: isDark ? colors.card : '#F9FAFB',
-                color: colors.text, borderColor: colors.border,
+                color: colors.text,
+                borderColor: name.trim() ? colors.border : (isDark ? colors.border : '#E5E7EB'),
               }]}
               value={name}
               onChangeText={setName}
-              placeholder="e.g. Haircut & Style"
+              placeholder="e.g. Haircut & Style, Gel Manicure"
               placeholderTextColor={colors.textTertiary}
+              maxLength={80}
             />
+            {name.length > 0 && <Text style={[styles.charCount, { color: colors.textTertiary }]}>{name.length}/80</Text>}
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Description</Text>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>Description (optional)</Text>
             <TextInput
               style={[styles.input, styles.textArea, {
                 backgroundColor: isDark ? colors.card : '#F9FAFB',
@@ -212,41 +220,47 @@ export default function EditServiceScreen() {
               }]}
               value={description}
               onChangeText={setDescription}
-              placeholder="Describe this service..."
+              placeholder="What's included? Any aftercare tips?"
               placeholderTextColor={colors.textTertiary}
               multiline
               textAlignVertical="top"
+              maxLength={300}
             />
+            {description.length > 0 && <Text style={[styles.charCount, { color: colors.textTertiary }]}>{description.length}/300</Text>}
           </View>
 
           <View style={styles.row}>
             <View style={[styles.inputGroup, { flex: 1 }]}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>Price (₹)</Text>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>Price (₹) <Text style={styles.required}>*</Text></Text>
               <TextInput
                 style={[styles.input, {
                   backgroundColor: isDark ? colors.card : '#F9FAFB',
-                  color: colors.text, borderColor: colors.border,
+                  color: colors.text,
+                  borderColor: isValidPrice || !price ? colors.border : colors.error,
                 }]}
                 value={price}
                 onChangeText={setPrice}
-                placeholder="65"
+                placeholder="500"
                 placeholderTextColor={colors.textTertiary}
                 keyboardType="numeric"
               />
+              {price.length > 0 && !isValidPrice && <Text style={[styles.fieldHint, { color: colors.error }]}>Enter a valid amount</Text>}
             </View>
             <View style={[styles.inputGroup, { flex: 1 }]}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>Duration (min)</Text>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>Duration (min) <Text style={styles.required}>*</Text></Text>
               <TextInput
                 style={[styles.input, {
                   backgroundColor: isDark ? colors.card : '#F9FAFB',
-                  color: colors.text, borderColor: colors.border,
+                  color: colors.text,
+                  borderColor: isValidDuration || !duration ? colors.border : colors.error,
                 }]}
                 value={duration}
                 onChangeText={setDuration}
                 placeholder="45"
                 placeholderTextColor={colors.textTertiary}
-                keyboardType="numeric"
+                keyboardType="number-pad"
               />
+              {duration.length > 0 && !isValidDuration && <Text style={[styles.fieldHint, { color: colors.error }]}>5–480 min</Text>}
             </View>
           </View>
 
@@ -272,12 +286,43 @@ export default function EditServiceScreen() {
               ))}
             </View>
           </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>Display icon</Text>
+            <View style={styles.iconRow}>
+              {ICONS.map(ic => (
+                <Pressable
+                  key={ic.name}
+                  style={[
+                    styles.iconOption,
+                    {
+                      backgroundColor: icon === ic.name ? primary : (isDark ? colors.borderSecondary : '#F3F4F6'),
+                      borderColor: icon === ic.name ? primary : colors.border,
+                    },
+                  ]}
+                  onPress={() => setIcon(ic.name)}
+                >
+                  <Ionicons
+                    name={ic.name as any}
+                    size={22}
+                    color={icon === ic.name ? '#FFF' : colors.textSecondary}
+                  />
+                </Pressable>
+              ))}
+            </View>
+          </View>
           </View>
 
           <View style={[styles.sectionCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Add-ons</Text>
-            <Text style={[styles.sectionHint, { color: colors.textTertiary }]}>e.g. +₹200 for highlights</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Add-ons (optional)</Text>
+            <Text style={[styles.sectionHint, { color: colors.textTertiary }]}>Extra options like +₹200 for highlights</Text>
           <View style={styles.inputGroup}>
+            {addOns.length === 0 && (
+              <View style={[styles.emptyAddOns, { backgroundColor: isDark ? colors.borderSecondary : '#F9FAFB' }]}>
+                <Ionicons name="add-circle-outline" size={20} color={colors.textTertiary} />
+                <Text style={[styles.emptyAddOnsText, { color: colors.textTertiary }]}>No add-ons yet. Tap the button below to add.</Text>
+              </View>
+            )}
             {addOns.map((a, i) => (
               <View key={i} style={styles.addOnRow}>
                 <TextInput
@@ -319,52 +364,36 @@ export default function EditServiceScreen() {
           </View>
 
           <View style={[styles.sectionCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Media</Text>
-          <View style={styles.inputGroup}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mediaRow}>
-              {imageUris.map((uri, i) => (
-                <View key={i} style={styles.mediaThumbWrap}>
-                  <Image source={{ uri }} style={styles.mediaThumb} contentFit="cover" />
-                  <Pressable style={styles.mediaRemove} onPress={() => removeImage(i)}>
-                    <Ionicons name="close" size={16} color="#FFF" />
-                  </Pressable>
-                </View>
-              ))}
-              <Pressable style={[styles.mediaAdd, { borderColor: colors.border }]} onPress={pickImage}>
-                <Ionicons name="images-outline" size={32} color={colors.textTertiary} />
-                <Text style={[styles.mediaAddText, { color: colors.textTertiary }]}>Add photo</Text>
-              </Pressable>
-            </ScrollView>
-          </View>
-          </View>
-
-          <View style={[styles.sectionCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Icon</Text>
-          <View style={styles.inputGroup}>
-            <View style={styles.iconGrid}>
-              {ICONS.map(ic => (
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Photos (optional)</Text>
+            <Text style={[styles.sectionHint, { color: colors.textTertiary }]}>
+              Up to 6 photos. Shown to clients when they book.
+            </Text>
+            <View style={styles.mediaSection}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={[styles.mediaRow, imageUris.length === 0 && styles.mediaRowEmpty]}
+              >
+                {imageUris.map((uri, i) => (
+                  <View key={i} style={styles.mediaThumbWrap}>
+                    <Image source={{ uri }} style={styles.mediaThumb} contentFit="cover" />
+                    <Pressable style={styles.mediaRemove} onPress={() => removeImage(i)} hitSlop={8}>
+                      <Ionicons name="close" size={14} color="#FFF" />
+                    </Pressable>
+                  </View>
+                ))}
                 <Pressable
-                  key={ic.name}
-                  style={[
-                    styles.iconOption,
-                    {
-                      backgroundColor: icon === ic.name
-                        ? Colors.primary
-                        : (isDark ? colors.card : '#F9FAFB'),
-                      borderColor: icon === ic.name ? Colors.primary : colors.border,
-                    },
+                  style={({ pressed }) => [
+                    styles.mediaAdd,
+                    { borderColor: primary, backgroundColor: pressed ? `${primary}10` : 'transparent' },
                   ]}
-                  onPress={() => setIcon(ic.name)}
+                  onPress={pickImage}
                 >
-                  <Ionicons
-                    name={ic.name as any}
-                    size={24}
-                    color={icon === ic.name ? '#FFF' : colors.textSecondary}
-                  />
+                  <Ionicons name="add" size={28} color={primary} />
+                  <Text style={[styles.mediaAddText, { color: primary }]}>Add photo</Text>
                 </Pressable>
-              ))}
+              </ScrollView>
             </View>
-          </View>
           </View>
         </ScrollView>
 
@@ -376,10 +405,11 @@ export default function EditServiceScreen() {
             style={({ pressed }) => [
               styles.saveBtn,
               { opacity: pressed ? 0.9 : 1 },
-              (!name.trim() || !price || !duration) && { opacity: 0.5 },
+              !canSave && { opacity: 0.5 },
             ]}
             onPress={handleSave}
-            disabled={!name.trim() || !price || !duration || saveMutation.isPending}
+            disabled={!canSave || saveMutation.isPending}
+            accessibilityLabel={isEditing ? 'Update service' : 'Add service'}
           >
             <LinearGradient
               colors={[Colors.primary, Colors.primaryDark]}
@@ -388,10 +418,13 @@ export default function EditServiceScreen() {
               style={styles.saveGradient}
             >
               {saveMutation.isPending ? (
-                <ActivityIndicator color="#FFF" />
+                <View style={styles.saveLoadingRow}>
+                  <ActivityIndicator color="#FFF" size="small" />
+                  <Text style={styles.saveText}>Saving…</Text>
+                </View>
               ) : (
                 <Text style={styles.saveText}>
-                  {isEditing ? 'Update Service' : 'Add Service'}
+                  {isEditing ? 'Update service' : 'Add service'}
                 </Text>
               )}
             </LinearGradient>
@@ -409,7 +442,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1,
   },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+  headerCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 18 },
+  headerSubtitle: { fontFamily: 'Poppins_400Regular', fontSize: 12, marginTop: 2 },
   scrollContent: { padding: 16, paddingBottom: 140 },
   sectionCard: {
     borderRadius: 16, padding: 16, marginBottom: 16,
@@ -417,8 +452,11 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 15, marginBottom: 4 },
   sectionHint: { fontFamily: 'Poppins_400Regular', fontSize: 12, marginBottom: 12 },
+  required: { color: Colors.primary },
   inputGroup: { marginBottom: 16 },
   label: { fontFamily: 'Poppins_500Medium', fontSize: 13, marginBottom: 6, marginLeft: 2 },
+  charCount: { fontFamily: 'Poppins_400Regular', fontSize: 11, marginTop: 4, marginLeft: 2 },
+  fieldHint: { fontFamily: 'Poppins_400Regular', fontSize: 11, marginTop: 4, marginLeft: 2 },
   input: {
     fontFamily: 'Poppins_400Regular', fontSize: 14, paddingHorizontal: 14,
     paddingVertical: 12, borderRadius: 14, borderWidth: 1,
@@ -439,24 +477,31 @@ const styles = StyleSheet.create({
     paddingVertical: 12, borderRadius: 14, borderWidth: 1,
   },
   addAddOnText: { fontFamily: 'Poppins_500Medium', fontSize: 13 },
-  mediaRow: { flexDirection: 'row', gap: 12, marginBottom: 8 },
+  emptyAddOns: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 14,
+    borderRadius: 12, marginBottom: 12,
+  },
+  emptyAddOnsText: { fontFamily: 'Poppins_400Regular', fontSize: 13, flex: 1 },
+  iconRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  iconOption: {
+    width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center',
+    borderWidth: 1.5,
+  },
+  mediaSection: { minHeight: 120 },
+  mediaRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
+  mediaRowEmpty: { paddingRight: 20 },
   mediaThumbWrap: { position: 'relative' },
-  mediaThumb: { width: 80, height: 80, borderRadius: 12 },
+  mediaThumb: { width: 96, height: 96, borderRadius: 12 },
   mediaRemove: {
-    position: 'absolute', top: 4, right: 4,
-    width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.5)',
+    position: 'absolute', top: 6, right: 6,
+    width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'center', alignItems: 'center',
   },
   mediaAdd: {
-    width: 80, height: 80, borderRadius: 12, borderWidth: 1,
-    justifyContent: 'center', alignItems: 'center', gap: 4,
+    width: 96, height: 96, borderRadius: 12, borderWidth: 2,
+    justifyContent: 'center', alignItems: 'center', gap: 6,
   },
-  mediaAddText: { fontFamily: 'Poppins_400Regular', fontSize: 11 },
-  iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  iconOption: {
-    width: 52, height: 52, borderRadius: 16, justifyContent: 'center', alignItems: 'center',
-    borderWidth: 1.5,
-  },
+  mediaAddText: { fontFamily: 'Poppins_500Medium', fontSize: 12 },
   footer: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
     paddingHorizontal: 20, paddingTop: 16,
@@ -465,7 +510,8 @@ const styles = StyleSheet.create({
   },
   saveBtn: { borderRadius: 16, overflow: 'hidden' },
   saveGradient: {
-    paddingVertical: 16, alignItems: 'center', borderRadius: 16,
+    paddingVertical: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 16,
   },
+  saveLoadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   saveText: { fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: '#FFF' },
 });

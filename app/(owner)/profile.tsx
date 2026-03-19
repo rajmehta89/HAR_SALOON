@@ -3,8 +3,10 @@ import { View, Text, StyleSheet, ScrollView, Pressable, Alert, Platform } from '
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import { useTheme } from '@/lib/theme';
+import { getSalon } from '@/lib/storage';
 import * as Haptics from 'expo-haptics';
 
 export default function OwnerProfile() {
@@ -12,6 +14,12 @@ export default function OwnerProfile() {
   const { colors, isDark, primary } = useTheme();
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
+  const salonId = user?.salonId ?? 'salon-1';
+
+  const { data: salon } = useQuery({
+    queryKey: ['salon', salonId],
+    queryFn: () => getSalon(salonId),
+  });
 
   const handleLogout = async () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -21,25 +29,17 @@ export default function OwnerProfile() {
         onPress: async () => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
           await logout();
-          // Use href to force a complete navigation reset
           router.replace('/');
         },
       },
     ]);
   };
 
-  const showComingSoon = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    Alert.alert('Coming Soon', 'This feature is not available yet.');
-  };
-
   const menuItems = [
-    { icon: 'business-outline' as const, label: 'Salon Settings', onPress: showComingSoon },
-    { icon: 'people-outline' as const, label: 'Staff Management', onPress: showComingSoon },
-    { icon: 'card-outline' as const, label: 'Payment Settings', onPress: showComingSoon },
-    { icon: 'notifications-outline' as const, label: 'Notifications', onPress: showComingSoon },
-    { icon: 'stats-chart-outline' as const, label: 'Analytics', onPress: showComingSoon },
-    { icon: 'help-circle-outline' as const, label: 'Help & Support', onPress: showComingSoon },
+    { icon: 'business-outline' as const, label: 'Salon Settings', onPress: () => router.push('/(owner)/settings/salon') },
+    { icon: 'people-outline' as const, label: 'Staff Management', onPress: () => router.push('/(owner)/settings/staff') },
+    { icon: 'notifications-outline' as const, label: 'Notifications', onPress: () => router.push('/(owner)/settings/notifications') },
+    { icon: 'stats-chart-outline' as const, label: 'Analytics', onPress: () => router.push('/(owner)/settings/analytics') },
   ];
 
   return (
@@ -65,14 +65,31 @@ export default function OwnerProfile() {
         </View>
       </View>
 
+      {/* Salon info from Supabase */}
       <View style={[styles.salonCard, { backgroundColor: colors.card }]}>
         <View style={styles.salonHeader}>
           <Ionicons name="business" size={20} color={primary} />
-          <Text style={[styles.salonTitle, { color: colors.text }]}>Your Salon</Text>
+          <Text style={[styles.salonTitle, { color: colors.text }]}>
+            {salon?.name ?? 'My Salon'}
+          </Text>
         </View>
-        <Text style={[styles.salonAddress, { color: colors.textSecondary }]}>
-          Address and phone can be set in Salon Settings
-        </Text>
+        {salon?.address ? (
+          <View style={styles.salonDetailRow}>
+            <Ionicons name="location-outline" size={14} color={colors.textTertiary} />
+            <Text style={[styles.salonDetail, { color: colors.textSecondary }]}>{salon.address}</Text>
+          </View>
+        ) : null}
+        {salon?.phone ? (
+          <View style={styles.salonDetailRow}>
+            <Ionicons name="call-outline" size={14} color={colors.textTertiary} />
+            <Text style={[styles.salonDetail, { color: colors.textSecondary }]}>{salon.phone}</Text>
+          </View>
+        ) : null}
+        {!salon?.address && !salon?.phone && (
+          <Text style={[styles.salonDetail, { color: colors.textTertiary }]}>
+            Address and phone can be set in Salon Settings
+          </Text>
+        )}
       </View>
 
       <View style={[styles.menuSection, { backgroundColor: colors.card }]}>
@@ -122,31 +139,26 @@ const styles = StyleSheet.create({
     width: 72, height: 72, borderRadius: 36, justifyContent: 'center',
     alignItems: 'center', marginBottom: 12,
   },
-  avatarText: {
-    fontFamily: 'Poppins_700Bold', fontSize: 28,
-  },
+  avatarText: { fontFamily: 'Poppins_700Bold', fontSize: 28 },
   profileName: { fontFamily: 'Poppins_600SemiBold', fontSize: 18 },
   profileEmail: { fontFamily: 'Poppins_400Regular', fontSize: 13, marginTop: 2 },
-  rolePill: {
-    marginTop: 10, paddingHorizontal: 14, paddingVertical: 4, borderRadius: 10,
-  },
+  rolePill: { marginTop: 10, paddingHorizontal: 14, paddingVertical: 4, borderRadius: 10 },
   roleText: { fontFamily: 'Poppins_500Medium', fontSize: 12 },
   salonCard: {
     marginHorizontal: 20, borderRadius: 20, padding: 20, marginBottom: 16,
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06, shadowRadius: 10, elevation: 3,
   },
-  salonHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  salonHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   salonTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 16 },
-  salonAddress: { fontFamily: 'Poppins_400Regular', fontSize: 13, marginTop: 4 },
+  salonDetailRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  salonDetail: { fontFamily: 'Poppins_400Regular', fontSize: 13 },
   menuSection: {
     marginHorizontal: 20, borderRadius: 20, overflow: 'hidden', marginBottom: 16,
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06, shadowRadius: 10, elevation: 3,
   },
-  menuItem: {
-    flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12,
-  },
+  menuItem: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
   menuIconWrap: {
     width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center',
   },

@@ -135,11 +135,19 @@ export default function ServicesDashboard() {
         />
       }
     >
-      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}>
-        <Text style={[styles.title, { color: colors.text }]}>
-          Services
-        </Text>
+      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 16 }]}>
+        <View style={styles.titleWrap}>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+            Services
+          </Text>
+        </View>
         <View style={styles.headerActions}>
+          <Pressable
+            style={({ pressed }) => [styles.allLink, { opacity: pressed ? 0.7 : 1 }]}
+            onPress={() => router.push("/(owner)/services/all")}
+          >
+            <Text style={[styles.allLinkText, { color: primary }]}>All</Text>
+          </Pressable>
           <Pressable
             style={({ pressed }) => [
               styles.addBtn,
@@ -148,13 +156,7 @@ export default function ServicesDashboard() {
             onPress={() => router.push("/service/edit")}
           >
             <Ionicons name="add" size={18} color="#FFF" />
-            <Text style={styles.addBtnLabel}>Add service</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.allBtn, { borderColor: colors.border }]}
-            onPress={() => router.push("/(owner)/services/all")}
-          >
-            <Text style={[styles.allBtnText, { color: colors.text }]}>All</Text>
+            <Text style={styles.addBtnLabel} numberOfLines={1}>Add Service</Text>
           </Pressable>
         </View>
       </View>
@@ -303,86 +305,102 @@ export default function ServicesDashboard() {
           </Text>
         </View>
       ) : (
-        filteredServices.map((svc) => {
-          const badge = getBadge(svc);
-          return (
-            <Pressable
-              key={svc.id}
-              style={({ pressed }) => [
-                styles.serviceCard,
-                { backgroundColor: colors.card, opacity: pressed ? 0.95 : 1 },
-              ]}
-              onPress={() =>
-                router.push({ pathname: "/service/edit", params: { id: svc.id } })
-              }
-            >
-              <View
-                style={[
-                  styles.serviceIcon,
+        <View style={styles.serviceList}>
+          {filteredServices.map((svc) => {
+            const badge = getBadge(svc);
+            return (
+              <Pressable
+                key={svc.id}
+                style={({ pressed }) => [
+                  styles.serviceCard,
                   {
-                    backgroundColor: isDark
-                      ? "rgba(255,107,157,0.15)"
-                      : "#FFF0F5",
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                    opacity: pressed ? 0.95 : 1,
                   },
                 ]}
+                onPress={() =>
+                  router.push({ pathname: "/service/edit", params: { id: svc.id } })
+                }
               >
-                <Ionicons
-                  name={(svc.icon || "sparkles-outline") as any}
-                  size={20}
-                  color={primary}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <View style={styles.serviceNameRow}>
+                <View
+                  style={[
+                    styles.serviceIcon,
+                    {
+                      backgroundColor: isDark
+                        ? "rgba(255,107,157,0.18)"
+                        : "#FFF0F5",
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={(svc.icon || "sparkles-outline") as any}
+                    size={22}
+                    color={primary}
+                  />
+                </View>
+                <View style={styles.serviceContent}>
                   <Text
                     style={[styles.serviceName, { color: colors.text }]}
                     numberOfLines={1}
                   >
                     {svc.name}
                   </Text>
-                  {badge && (
-                    <View
-                      style={[
-                        styles.badge,
-                        {
-                          backgroundColor:
-                            badge === "Popular"
-                              ? "rgba(16, 185, 129, 0.2)"
-                              : "rgba(245, 158, 11, 0.2)",
-                        },
-                      ]}
+                  <View style={styles.serviceMetaRow}>
+                    <Text
+                      style={[styles.serviceMetaText, { color: colors.textSecondary }]}
                     >
-                      <Text
-                        style={[
-                          styles.badgeText,
-                          {
-                            color:
-                              badge === "Popular"
-                                ? "#10B981"
-                                : "#F59E0B",
-                          },
-                        ]}
-                      >
-                        {badge}
-                      </Text>
-                    </View>
-                  )}
+                      {svc.durationMinutes} min
+                    </Text>
+                    <View style={[styles.metaDot, { backgroundColor: colors.textTertiary }]} />
+                    <Text
+                      style={[styles.serviceMetaText, { color: colors.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {svc.category}
+                    </Text>
+                    {badge && (
+                      <>
+                        <View style={[styles.metaDot, { backgroundColor: colors.textTertiary }]} />
+                        <View
+                          style={[
+                            styles.badge,
+                            {
+                              backgroundColor:
+                                badge === "Popular"
+                                  ? "rgba(16, 185, 129, 0.18)"
+                                  : "rgba(245, 158, 11, 0.18)",
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.badgeText,
+                              {
+                                color:
+                                  badge === "Popular"
+                                    ? "#059669"
+                                    : "#D97706",
+                              },
+                            ]}
+                          >
+                            {badge}
+                          </Text>
+                        </View>
+                      </>
+                    )}
+                  </View>
                 </View>
-                <View style={styles.serviceMeta}>
-                  <Text
-                    style={[styles.serviceMetaText, { color: colors.textSecondary }]}
-                  >
-                    {svc.durationMinutes}min · {svc.category}
+                <View style={styles.serviceRight}>
+                  <Text style={[styles.servicePrice, { color: primary }]}>
+                    ₹{svc.price}
                   </Text>
+                  <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
                 </View>
-              </View>
-              <Text style={[styles.servicePrice, { color: primary }]}>
-                ₹{svc.price}
-              </Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
-            </Pressable>
-          );
-        })
+              </Pressable>
+            );
+          })}
+        </View>
       )}
     </ScrollView>
   );
@@ -396,26 +414,44 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingBottom: 16,
   },
-  title: { fontFamily: "Poppins_700Bold", fontSize: 22 },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  titleWrap: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 10,
+  },
+  title: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 22,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flexShrink: 0,
+  },
+  allLink: {
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+  },
+  allLinkText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 14,
+  },
   addBtn: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
-    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    gap: 4,
   },
-  addBtnLabel: { fontFamily: "Poppins_600SemiBold", fontSize: 13, color: "#FFF" },
-  allBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
+  addBtnLabel: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 13,
+    color: "#FFF",
   },
-  allBtnText: { fontFamily: "Poppins_500Medium", fontSize: 13 },
   statsRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -510,32 +546,72 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyText: { fontFamily: "Poppins_500Medium", fontSize: 14 },
+  serviceList: {
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+    gap: 12,
+  },
   serviceCard: {
     flexDirection: "row",
     alignItems: "center",
-    marginHorizontal: 20,
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 10,
-    gap: 12,
+    borderRadius: 16,
+    padding: 16,
+    gap: 14,
+    borderWidth: 1,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
     elevation: 2,
   },
   serviceIcon: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
   },
-  serviceNameRow: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
-  serviceName: { fontFamily: "Poppins_600SemiBold", fontSize: 14 },
-  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
-  badgeText: { fontFamily: "Poppins_600SemiBold", fontSize: 10 },
-  serviceMeta: { marginTop: 2 },
-  serviceMetaText: { fontFamily: "Poppins_400Regular", fontSize: 11 },
-  servicePrice: { fontFamily: "Poppins_700Bold", fontSize: 15 },
+  serviceContent: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: "center",
+    gap: 4,
+  },
+  serviceName: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 15,
+  },
+  serviceMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  serviceMetaText: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 12,
+  },
+  metaDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+  },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  badgeText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 10,
+  },
+  serviceRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  servicePrice: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 16,
+  },
 });

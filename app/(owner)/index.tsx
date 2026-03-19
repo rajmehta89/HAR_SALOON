@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import { useTheme } from '@/lib/theme';
 import Colors from '@/constants/colors';
-import { getBookings } from '@/lib/storage';
+import { getBookings, getSalon } from '@/lib/storage';
 
 export default function OwnerDashboard() {
   const { user } = useAuth();
@@ -19,11 +19,19 @@ export default function OwnerDashboard() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
+  const salonId = user?.salonId ?? 'salon-1';
 
-  const { data: bookings = [], isLoading } = useQuery({
-    queryKey: ['bookings', 'salon'],
-    queryFn: () => getBookings({ salonId: user?.salonId ?? 'salon-1' }),
+  const { data: salon, isLoading: salonLoading } = useQuery({
+    queryKey: ['salon', salonId],
+    queryFn: () => getSalon(salonId),
   });
+
+  const { data: bookings = [], isLoading: bookingsLoading } = useQuery({
+    queryKey: ['bookings', 'salon', salonId],
+    queryFn: () => getBookings({ salonId }),
+  });
+
+  const isLoading = salonLoading || bookingsLoading;
 
   const today = new Date().toISOString().split('T')[0];
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
@@ -38,33 +46,28 @@ export default function OwnerDashboard() {
     .reduce((sum, b) => sum + b.price, 0);
 
   const totalClients = new Set(bookings.map(b => b.clientId)).size;
-  
-  // Calculate more analytics
+
   const thisMonthStart = new Date();
   thisMonthStart.setDate(1);
   const monthlyRevenue = bookings
     .filter(b => new Date(b.date) >= thisMonthStart && b.status !== 'cancelled')
     .reduce((sum, b) => sum + b.price, 0);
-  
-  const avgBookingValue = bookings.length > 0 
+
+  const avgBookingValue = bookings.length > 0
     ? Math.round(bookings.reduce((sum, b) => sum + b.price, 0) / bookings.length)
     : 0;
-  
-  // Service popularity
+
   const serviceStats = bookings.reduce((acc, b) => {
     acc[b.serviceName] = (acc[b.serviceName] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
-  
+
   const topServices = Object.entries(serviceStats)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3);
-  
-  // Stylist performance
+
   const stylistStats = bookings.reduce((acc, b) => {
-    if (!acc[b.stylistName]) {
-      acc[b.stylistName] = { bookings: 0, revenue: 0 };
-    }
+    if (!acc[b.stylistName]) acc[b.stylistName] = { bookings: 0, revenue: 0 };
     acc[b.stylistName].bookings++;
     acc[b.stylistName].revenue += b.price;
     return acc;
@@ -72,12 +75,14 @@ export default function OwnerDashboard() {
 
   const onRefresh = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['bookings'] });
+    queryClient.invalidateQueries({ queryKey: ['salon'] });
   }, [queryClient]);
 
   const quickActions = [
     { icon: 'add-circle-outline' as const, label: 'Add Service', color: primary, onPress: () => router.push('/service/edit') },
     { icon: 'calendar-outline' as const, label: 'Bookings', color: Colors.secondary, onPress: () => router.push('/(owner)/bookings') },
     { icon: 'people-outline' as const, label: 'Clients', color: '#8B5CF6', onPress: () => router.push('/(owner)/clients') },
+    { icon: 'cut-outline' as const, label: 'Services', color: '#F59E0B', onPress: () => router.push('/(owner)/services') },
   ];
 
   if (isLoading) {
@@ -87,6 +92,9 @@ export default function OwnerDashboard() {
       </View>
     );
   }
+
+  const salonName = salon?.name ?? user?.name ?? 'My Salon';
+  const ownerInitial = (user?.name?.charAt(0) ?? 'O').toUpperCase();
 
   return (
     <ScrollView
@@ -101,11 +109,11 @@ export default function OwnerDashboard() {
       >
         <View style={styles.heroHeader}>
           <View>
-            <Text style={styles.heroGreeting}>Salon Dashboard</Text>
-            <Text style={styles.heroSalonName}>Your Salon</Text>
+            <Text style={styles.heroGreeting}>Welcome back</Text>
+            <Text style={styles.heroSalonName}>{salonName}</Text>
           </View>
           <View style={styles.heroAvatar}>
-            <Text style={styles.heroAvatarText}>{user?.name?.charAt(0) || 'O'}</Text>
+            <Text style={styles.heroAvatarText}>{ownerInitial}</Text>
           </View>
         </View>
 
@@ -114,12 +122,12 @@ export default function OwnerDashboard() {
             <Text style={styles.metricValue}>{todayBookings.length}</Text>
             <Text style={styles.metricLabel}>Today</Text>
           </View>
-          <View style={[styles.metricDivider]} />
+          <View style={styles.metricDivider} />
           <View style={styles.metricCard}>
             <Text style={styles.metricValue}>{tomorrowBookings.length}</Text>
             <Text style={styles.metricLabel}>Tomorrow</Text>
           </View>
-          <View style={[styles.metricDivider]} />
+          <View style={styles.metricDivider} />
           <View style={styles.metricCard}>
             <Text style={styles.metricValue}>₹{weeklyRevenue}</Text>
             <Text style={styles.metricLabel}>This Week</Text>
@@ -128,6 +136,7 @@ export default function OwnerDashboard() {
       </LinearGradient>
 
       <View style={styles.contentArea}>
+        {/* Quick actions — 2x2 grid */}
         <View style={styles.quickActionsGrid}>
           {quickActions.map((action, idx) => (
             <Pressable
@@ -146,6 +155,7 @@ export default function OwnerDashboard() {
           ))}
         </View>
 
+        {/* Analytics */}
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <View style={styles.cardHeader}>
             <Text style={[styles.cardTitle, { color: colors.text }]}>Analytics</Text>
@@ -164,6 +174,7 @@ export default function OwnerDashboard() {
           </View>
         </View>
 
+        {/* Top Services */}
         {topServices.length > 0 && (
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             <View style={styles.cardHeader}>
@@ -185,6 +196,7 @@ export default function OwnerDashboard() {
           </View>
         )}
 
+        {/* Stylist Performance */}
         {Object.keys(stylistStats).length > 0 && (
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             <View style={styles.cardHeader}>
@@ -207,14 +219,13 @@ export default function OwnerDashboard() {
                       {stats.bookings} bookings
                     </Text>
                   </View>
-                  <Text style={[styles.stylistRevenue, { color: primary }]}>
-                    ₹{stats.revenue}
-                  </Text>
+                  <Text style={[styles.stylistRevenue, { color: primary }]}>₹{stats.revenue}</Text>
                 </View>
               ))}
           </View>
         )}
 
+        {/* Overview */}
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <View style={styles.cardHeader}>
             <Text style={[styles.cardTitle, { color: colors.text }]}>Overview</Text>
@@ -235,6 +246,7 @@ export default function OwnerDashboard() {
           </View>
         </View>
 
+        {/* Today's Schedule */}
         {todayBookings.length > 0 && (
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             <View style={styles.cardHeader}>
@@ -260,7 +272,7 @@ export default function OwnerDashboard() {
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.scheduleService, { color: colors.text }]}>{b.serviceName}</Text>
                   <Text style={[styles.scheduleClient, { color: colors.textSecondary }]}>
-                    {b.clientName} - {b.stylistName}
+                    {b.clientName} · {b.stylistName}
                   </Text>
                 </View>
                 <Text style={[styles.schedulePrice, { color: colors.text }]}>₹{b.price}</Text>
@@ -303,7 +315,6 @@ const styles = StyleSheet.create({
     width: '47%' as any, borderRadius: 18, padding: 18, alignItems: 'center', gap: 10,
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
-    flexGrow: 1,
   },
   quickActionIcon: {
     width: 48, height: 48, borderRadius: 16, justifyContent: 'center', alignItems: 'center',
