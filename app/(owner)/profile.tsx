@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Alert, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +15,7 @@ export default function OwnerProfile() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
   const salonId = user?.salonId ?? 'salon-1';
+  const isLoggingOut = useRef(false);
 
   const { data: salon } = useQuery({
     queryKey: ['salon', salonId],
@@ -22,24 +23,50 @@ export default function OwnerProfile() {
   });
 
   const handleLogout = async () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign Out', style: 'destructive',
-        onPress: async () => {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-          await logout();
-          router.replace('/');
+    if (isLoggingOut.current) return; // Prevent double logout
+    
+    Alert.alert(
+      'Sign Out',
+      'Are you sure you want to sign out?',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
         },
-      },
-    ]);
+        {
+          text: 'Sign Out',
+          style: 'destructive',
+          onPress: async () => {
+            isLoggingOut.current = true;
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            // Clear user state and storage
+            await logout();
+            // Small delay to ensure state is cleared
+            await new Promise(resolve => setTimeout(resolve, 100));
+            // Navigate to login
+            router.replace('/');
+            isLoggingOut.current = false;
+          },
+        },
+      ],
+      { cancelable: true }
+    );
   };
 
   const menuItems = [
-    { icon: 'business-outline' as const, label: 'Salon Settings', onPress: () => router.push('/(owner)/settings/salon') },
-    { icon: 'people-outline' as const, label: 'Staff Management', onPress: () => router.push('/(owner)/settings/staff') },
-    { icon: 'notifications-outline' as const, label: 'Notifications', onPress: () => router.push('/(owner)/settings/notifications') },
-    { icon: 'stats-chart-outline' as const, label: 'Analytics', onPress: () => router.push('/(owner)/settings/analytics') },
+    {
+      icon: 'business-outline' as const,
+      label: 'Salon Settings',
+      sub: 'Name, address, business hours',
+      onPress: () => router.push('/(owner)/settings/salon'),
+    },
+    {
+
+      icon: 'stats-chart-outline' as const,
+      label: 'Analytics',
+      sub: 'Revenue, trends, top services',
+      onPress: () => router.push('/(owner)/settings/analytics'),
+    },
   ];
 
   return (
@@ -106,22 +133,42 @@ export default function OwnerProfile() {
             <View style={[styles.menuIconWrap, { backgroundColor: colors.borderSecondary }]}>
               <Ionicons name={item.icon} size={20} color={colors.textSecondary} />
             </View>
-            <Text style={[styles.menuLabel, { color: colors.text }]}>{item.label}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.menuLabel, { color: colors.text }]}>{item.label}</Text>
+              {'sub' in item && (
+                <Text style={[styles.menuSub, { color: colors.textTertiary }]}>{item.sub}</Text>
+              )}
+            </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
           </Pressable>
         ))}
       </View>
 
-      <Pressable
-        style={({ pressed }) => [
-          styles.logoutButton,
-          { backgroundColor: isDark ? 'rgba(239,68,68,0.1)' : '#FEF2F2', opacity: pressed ? 0.7 : 1 },
-        ]}
-        onPress={handleLogout}
-      >
-        <Ionicons name="log-out-outline" size={20} color={colors.error} />
-        <Text style={[styles.logoutText, { color: colors.error }]}>Sign Out</Text>
-      </Pressable>
+      <View style={styles.signOutSection}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.logoutButton,
+            {
+              backgroundColor: isDark ? 'rgba(239,68,68,0.15)' : '#FEF2F2',
+              borderWidth: 1,
+              borderColor: isDark ? 'rgba(239,68,68,0.3)' : '#FEE2E2',
+              opacity: pressed ? 0.7 : 1,
+            },
+          ]}
+          onPress={handleLogout}
+        >
+          <View style={[styles.logoutIconWrap, { backgroundColor: isDark ? 'rgba(239,68,68,0.2)' : '#FEE2E2' }]}>
+            <Ionicons name="log-out-outline" size={20} color={colors.error} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.logoutText, { color: colors.error }]}>Sign Out</Text>
+            <Text style={[styles.logoutSubtext, { color: isDark ? 'rgba(239,68,68,0.7)' : '#DC2626' }]}>
+              Log out of your account
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.error} />
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }
@@ -163,9 +210,17 @@ const styles = StyleSheet.create({
     width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center',
   },
   menuLabel: { fontFamily: 'Poppins_500Medium', fontSize: 14, flex: 1 },
+  menuSub: { fontFamily: 'Poppins_400Regular', fontSize: 11, marginTop: 1 },
+  signOutSection: { marginHorizontal: 20, marginTop: 8 },
   logoutButton: {
-    marginHorizontal: 20, borderRadius: 16, padding: 16, flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'center', gap: 8,
+    borderRadius: 20, padding: 18, flexDirection: 'row',
+    alignItems: 'center', gap: 14,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06, shadowRadius: 10, elevation: 3,
   },
-  logoutText: { fontFamily: 'Poppins_600SemiBold', fontSize: 14 },
+  logoutIconWrap: {
+    width: 40, height: 40, borderRadius: 12, justifyContent: 'center', alignItems: 'center',
+  },
+  logoutText: { fontFamily: 'Poppins_600SemiBold', fontSize: 15 },
+  logoutSubtext: { fontFamily: 'Poppins_400Regular', fontSize: 12, marginTop: 2 },
 });

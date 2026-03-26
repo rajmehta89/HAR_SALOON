@@ -645,3 +645,64 @@ export async function getUniqueClients(salonId: string): Promise<{
   }
   return Array.from(clientMap.values()).sort((a, b) => b.lastVisit.localeCompare(a.lastVisit));
 }
+
+// ---- Staff Schedules ----
+
+export interface StaffDaySchedule {
+  id?: string;
+  salonId: string;
+  stylistName: string;
+  dayOfWeek: number;   // 0=Sun … 6=Sat
+  isOff: boolean;
+  startTime: string;   // '09:00'
+  endTime: string;     // '18:00'
+  breakStart: string;  // '13:00' or ''
+  breakEnd: string;    // '14:00' or ''
+}
+
+function toStaffSchedule(r: Record<string, unknown>): StaffDaySchedule {
+  return {
+    id: String(r.id),
+    salonId: String(r.salon_id),
+    stylistName: String(r.stylist_name),
+    dayOfWeek: Number(r.day_of_week),
+    isOff: Boolean(r.is_off),
+    startTime: String(r.start_time ?? '09:00'),
+    endTime: String(r.end_time ?? '18:00'),
+    breakStart: String(r.break_start ?? ''),
+    breakEnd: String(r.break_end ?? ''),
+  };
+}
+
+export async function getStaffSchedules(salonId: string, stylistName: string): Promise<StaffDaySchedule[]> {
+  if (!supabase) return [];
+  const resolved = await resolveSalonId(salonId);
+  const { data, error } = await supabase
+    .from('staff_schedules')
+    .select('*')
+    .eq('salon_id', resolved)
+    .eq('stylist_name', stylistName)
+    .order('day_of_week');
+  if (error) throw error;
+  return ((data ?? []) as Record<string, unknown>[]).map(toStaffSchedule);
+}
+
+export async function upsertStaffSchedule(schedule: StaffDaySchedule): Promise<void> {
+  if (!supabase) return;
+  const resolved = await resolveSalonId(schedule.salonId);
+  const payload = {
+    salon_id: resolved,
+    stylist_name: schedule.stylistName,
+    day_of_week: schedule.dayOfWeek,
+    is_off: schedule.isOff,
+    start_time: schedule.isOff ? null : schedule.startTime,
+    end_time: schedule.isOff ? null : schedule.endTime,
+    break_start: schedule.isOff || !schedule.breakStart ? null : schedule.breakStart,
+    break_end: schedule.isOff || !schedule.breakEnd ? null : schedule.breakEnd,
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await supabase
+    .from('staff_schedules')
+    .upsert(payload, { onConflict: 'salon_id,stylist_name,day_of_week' });
+  if (error) throw error;
+}
